@@ -48,7 +48,29 @@ echo "Waiting"
 wait
 echo "All finished"
 
-#step3.2:featureCounts
+
+#step3.2:Telescope
+cat > run_telescope.sh <<'EOF'
+#!/bin/bash
+BAM_DIR=star
+GTF=erv.telescope.gtf
+OUT=/tele
+MAXJOBS=4
+mkdir -p $OUT/logs
+command -v telescope >/dev/null || { echo "Please run: conda activate telescope"; exit 1; }
+for bam in $BAM_DIR/*.Aligned.out.bam; do
+    s=$(basename $bam .Aligned.out.bam)
+    [ -s $OUT/${s}-telescope_report.tsv ] && { echo "$s done, skip"; continue; }
+    while [ $(jobs -rp | wc -l) -ge $MAXJOBS ]; do sleep 60; done
+    echo "[$(date '+%F %T')] start $s"
+    telescope assign $bam $GTF --attribute locus --outdir $OUT --exp_tag $s > $OUT/logs/${s}.log 2>&1 &
+done
+wait
+echo "[$(date '+%F %T')] all done"
+EOF
+nohup bash run_telescope.sh > run_telescope.log 2>&1 &
+
+#step3.3:featureCounts
 gtf="/mnt/DATA/home/gtf/HERVd.gtf"
 nohup featureCounts -T 10 -p --countReadPairs -t BED_feature -g Name  -a $gtf -o HERVd_counts.txt *Aligned.sortedByCoord.out.bam > HERVd.out 2>&1 &
 
